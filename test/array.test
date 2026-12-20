@@ -31,7 +31,7 @@ assignArrayOverArray() {
     local "${1-}" && assign::array "$1" "this also" works
 }
 
-unittest::case::assign-over-string() {
+unittest::case::assign-over-array() {
     local result
 
     result=(was not overwritten)
