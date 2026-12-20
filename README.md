@@ -16,7 +16,7 @@ Run `bpm install` to add the library. Finally, use it in your scripts.
 
     #!/usr/bin/env bash
     . bpm
-    bpm::include array
+    bpm::include assign
 
 
 API
@@ -136,4 +136,4 @@ License
 This project is placed under an [MIT License](LICENSE.md).
 
 
-[`upvar`]: http://fvue.nl/wiki/Bash:_Passing_variables_by_reference
+[`upvar`]: https://fvue.nl/wiki/Bash:_Passing_variables_by_reference
