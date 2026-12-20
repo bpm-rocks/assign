@@ -8,6 +8,8 @@
 # bash 3.  This is detailed further at
 # https://github.com/fidian/gg-core/pull/7
 
+# bpm is found on PATH at runtime, so ShellCheck can not follow it.
+# shellcheck disable=SC1091
 . bpm
 bpm::include is
 
