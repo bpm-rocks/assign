@@ -31,6 +31,10 @@ unittest::case::returning-array() {
 unittest::case::returning-array-conflicting-names() {
     local src
 
+    # Bash 3.2 sets a variable to an empty string when "local" declares it.
+    # Unset it so the test is the same on all versions.
+    unset -v src
+
     returnArray src
 
     # This is testing for the presence of a limitation. We can't use byRef
@@ -56,6 +60,10 @@ unittest::case::returning-string() {
 unittest::case::returning-string-conflicting-names() {
     local src
 
+    # Bash 3.2 sets a variable to an empty string when "local" declares it.
+    # Unset it so the test is the same on all versions.
+    unset -v src
+
     returnString src
 
     # This is testing for the presence of a limitation. We can't use byRef
@@ -67,11 +75,19 @@ unittest::case::returning-string-conflicting-names() {
 returnInvalidVariable() {
     local src
 
+    # Bash 3.2 sets a variable to an empty string when "local" declares it.
+    # Unset it so the test is the same on all versions.
+    unset -v src
+
     local "${1-}" && assign::byRef "$1" src
 }
 
 unittest::case::invalid-variable() {
     local dest
+
+    # Bash 3.2 sets a variable to an empty string when "local" declares it.
+    # Unset it so the test is the same on all versions.
+    unset -v dest
 
     returnInvalidVariable dest
 
