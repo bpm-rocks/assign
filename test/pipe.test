@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+
+# shellcheck disable=SC1091
 . bpm
 bpm::include unittest
 unittest::run
@@ -32,4 +34,16 @@ Line1
 Tricky: $(`'"
 EOF
     [[ "$result" == "Line1"$'\n'"Tricky: \$(\`'\""$'\n' ]]
+}
+
+unittest::case::empty-input() {
+    local result
+
+    result="this is wrong"
+    assign::pipe result < /dev/null
+    [[ -n "${result+_}" ]] && [[ -z "$result" ]]
+}
+
+unittest::case::invalid-name-fails() {
+    ! assign::pipe "not valid" < /dev/null 2> /dev/null
 }

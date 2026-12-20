@@ -16,7 +16,7 @@ Run `bpm install` to add the library. Finally, use it in your scripts.
 
     #!/usr/bin/env bash
     . bpm
-    bpm::include array
+    bpm::include assign
 
 
 API
@@ -42,7 +42,7 @@ Examples
     callFunc dest
     echo "${dest[@]}" # writes "one two three"
 
-Returns nothing.
+Returns nothing. Returns false (1) without assigning anything when the variable name is not a plain variable name.
 
 
 `assign::byRef()`
@@ -76,7 +76,9 @@ Examples
     set | grep ^unsetValue
     # Neither shows up.
 
-Returns nothing.
+The source may also be an array element, such as "theArray[1]". Arrays are copied as a list of values, so indexes of sparse arrays and keys of associative arrays are not kept.
+
+Returns nothing. Returns false (1) without changing the destination when the source is not a variable name or array element. Returns false (1) when the source is an array and the destination is not a plain variable name.
 
 
 `assign::pipe()`
@@ -103,6 +105,8 @@ Examples:
     This is my help message.
     It can have "quotes", 'apostrophes' and `backticks`.
     EOF
+
+Returns nothing. Returns false (1) when the variable name is not valid.
 
 
 `assign::value()`
@@ -136,4 +140,4 @@ License
 This project is placed under an [MIT License](LICENSE.md).
 
 
-[`upvar`]: http://fvue.nl/wiki/Bash:_Passing_variables_by_reference
+[`upvar`]: https://fvue.nl/wiki/Bash:_Passing_variables_by_reference

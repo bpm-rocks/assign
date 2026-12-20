@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+
+# shellcheck disable=SC1091
 . bpm
 bpm::include unittest
 unittest::run
@@ -62,4 +64,11 @@ unittest::case::does-not-leak() {
     dest="old value"
     checkForLeak
     [[ "$dest" == "old value" ]]
+}
+
+unittest::case::format-characters() {
+    local result
+
+    assign::value result '%s %d \n -v'
+    [[ "$result" == '%s %d \n -v' ]]
 }

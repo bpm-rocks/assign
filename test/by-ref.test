@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+
+# shellcheck disable=SC1091
 . bpm
 bpm::include unittest
 unittest::run
@@ -29,6 +31,10 @@ unittest::case::returning-array() {
 unittest::case::returning-array-conflicting-names() {
     local src
 
+    # Bash 3.2 sets a variable to an empty string when "local" declares it.
+    # Unset it so the test is the same on all versions.
+    unset -v src
+
     returnArray src
 
     # This is testing for the presence of a limitation. We can't use byRef
@@ -54,6 +60,10 @@ unittest::case::returning-string() {
 unittest::case::returning-string-conflicting-names() {
     local src
 
+    # Bash 3.2 sets a variable to an empty string when "local" declares it.
+    # Unset it so the test is the same on all versions.
+    unset -v src
+
     returnString src
 
     # This is testing for the presence of a limitation. We can't use byRef
@@ -65,11 +75,19 @@ unittest::case::returning-string-conflicting-names() {
 returnInvalidVariable() {
     local src
 
+    # Bash 3.2 sets a variable to an empty string when "local" declares it.
+    # Unset it so the test is the same on all versions.
+    unset -v src
+
     local "${1-}" && assign::byRef "$1" src
 }
 
 unittest::case::invalid-variable() {
     local dest
+
+    # Bash 3.2 sets a variable to an empty string when "local" declares it.
+    # Unset it so the test is the same on all versions.
+    unset -v dest
 
     returnInvalidVariable dest
 
@@ -103,4 +121,73 @@ unittest::case::array-does-not-leak() {
     dest="old value"
     checkForArrayLeak
     [[ "$dest" == "old value" ]]
+}
+
+returnEmptyArray() {
+    local src
+
+    # shellcheck disable=SC2034
+    src=()
+    local "${1-}" && assign::byRef "$1" src
+}
+
+unittest::case::returning-empty-array() {
+    local dest
+
+    dest=(old value)
+    returnEmptyArray dest
+    is::array dest || return 1
+    [[ "${#dest[@]}" == "0" ]]
+}
+
+returnArrayElement() {
+    local src
+
+    # shellcheck disable=SC2034
+    src=(zero "one 1")
+    local "${1-}" && assign::byRef "$1" "src[1]"
+}
+
+unittest::case::returning-array-element() {
+    local dest
+
+    returnArrayElement dest
+    [[ "$dest" == "one 1" ]]
+}
+
+unittest::case::destination-with-code-is-not-run() {
+    local injected src
+
+    # shellcheck disable=SC2034
+    src=(a b)
+    assign::byRef 'x=1;injected=yes;y' src &> /dev/null || :
+    [[ -z "${injected-}" ]]
+}
+
+unittest::case::destination-with-code-fails() {
+    local src
+
+    # shellcheck disable=SC2034
+    src=(a b)
+    ! assign::byRef 'x=1;y' src &> /dev/null
+}
+
+unittest::case::invalid-source-name-fails() {
+    local dest
+
+    ! assign::byRef dest "not valid" 2> /dev/null
+}
+
+unittest::case::invalid-source-name-keeps-destination() {
+    local dest
+
+    dest="old value"
+    assign::byRef dest "not valid" 2> /dev/null || :
+    [[ "$dest" == "old value" ]]
+}
+
+unittest::case::positional-parameter-source-fails() {
+    local dest
+
+    ! assign::byRef dest 1
 }
