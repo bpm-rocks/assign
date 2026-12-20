@@ -75,3 +75,30 @@ unittest::case::does-not-leak() {
     [[ "${dest[0]}" == "old" ]] || return 1
     [[ "${dest[1]}" == "value" ]] || return 1
 }
+
+unittest::case::name-with-code-is-not-run() {
+    local injected
+
+    assign::array 'x=1;injected=yes;y' a b &> /dev/null || :
+    [[ -z "${injected-}" ]]
+}
+
+unittest::case::name-with-code-fails() {
+    ! assign::array 'x=1;y' a b &> /dev/null
+}
+
+assignTrickyValues() {
+    local "${1-}" && assign::array "$1" "a b" "*" "" "c"
+}
+
+unittest::case::preserves-tricky-values() {
+    local IFS result
+
+    IFS=abc
+    assignTrickyValues result || return 1
+    [[ "${#result[@]}" == 4 ]] || return 1
+    [[ "${result[0]}" == "a b" ]] || return 1
+    [[ "${result[1]}" == "*" ]] || return 1
+    [[ "${result[2]}" == "" ]] || return 1
+    [[ "${result[3]}" == "c" ]]
+}

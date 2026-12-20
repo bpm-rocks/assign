@@ -28,9 +28,15 @@ bpm::include is
 #   callFunc dest
 #   echo "${dest[@]}" # writes "one two three"
 #
-# Returns nothing.
+# Returns nothing. Returns false (1) without assigning anything when the
+# variable name is not a plain variable name.
 assign::array() {
     local IFS
+
+    # The name is used in eval, so only allow plain variable names.
+    if [[ "${1-}" != [a-zA-Z_]* || "${1-}" == *[!a-zA-Z0-9_]* ]]; then
+        return 1
+    fi
 
     # Must set IFS - see the "Array Splitting" discussion.
     IFS=
@@ -69,11 +75,35 @@ assign::array() {
 #   set | grep ^unsetValue
 #   # Neither shows up.
 #
-# Returns nothing.
+# The source may also be an array element, such as "theArray[1]". Arrays are
+# copied as a list of values, so indexes of sparse arrays and keys of
+# associative arrays are not kept.
+#
+# Returns nothing. Returns false (1) without changing the destination when the
+# source is not a variable name or array element. Returns false (1) when the
+# source is an array and the destination is not a plain variable name.
 assign::byRef() {
+    # Only allow "name" or "name[...]" as the source. Anything else either
+    # stops the shell with "invalid variable name" or reads a special
+    # parameter. No local variables are used because they would hide the
+    # caller's variables.
+    if [[ "${2-}" != [a-zA-Z_]* || "${2%%[[]*}" == *[!a-zA-Z0-9_]* ]]; then
+        return 1
+    fi
+
+    if [[ "$2" == *[[]* && "$2" != *[]] ]]; then
+        return 1
+    fi
+
     unset -v "$1"
 
     if is::array "$2"; then
+        # The destination is used in eval, so only allow plain variable
+        # names.
+        if [[ "${1-}" != [a-zA-Z_]* || "${1-}" == *[!a-zA-Z0-9_]* ]]; then
+            return 1
+        fi
+
         # This looks awful. It generates a string like this
         # [[ ${#SRC[@]} -gt 0 ]] && DST=("${SRC[@]}") || DST=()
         eval "$(printf "[[ \${#%s[@]} -gt 0 ]] && %s=(\"\${%s[@]}\") || %s=()" "$2" "$1" "$2" "$1")"
@@ -106,6 +136,8 @@ assign::byRef() {
 #   This is my help message.
 #   It can have "quotes", 'apostrophes' and `backticks`.
 #   EOF
+#
+# Returns nothing. Returns false (1) when the variable name is not valid.
 assign::pipe() {
     assign::value "$1" "$(
         cat
@@ -113,7 +145,7 @@ assign::pipe() {
         # Tricky thing part 1: append a period to the end so the subshell
         # preserves any newlines at the end that cat found.
         echo -n "."
-    )"
+    )" || return 1
 
     # Tricky thing part 2: remove that newline. This is all done without
     # using a temporary variable so we don't need to worry about conflicting

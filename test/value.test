@@ -65,3 +65,10 @@ unittest::case::does-not-leak() {
     checkForLeak
     [[ "$dest" == "old value" ]]
 }
+
+unittest::case::format-characters() {
+    local result
+
+    assign::value result '%s %d \n -v'
+    [[ "$result" == '%s %d \n -v' ]]
+}

@@ -122,3 +122,72 @@ unittest::case::array-does-not-leak() {
     checkForArrayLeak
     [[ "$dest" == "old value" ]]
 }
+
+returnEmptyArray() {
+    local src
+
+    # shellcheck disable=SC2034
+    src=()
+    local "${1-}" && assign::byRef "$1" src
+}
+
+unittest::case::returning-empty-array() {
+    local dest
+
+    dest=(old value)
+    returnEmptyArray dest
+    is::array dest || return 1
+    [[ "${#dest[@]}" == "0" ]]
+}
+
+returnArrayElement() {
+    local src
+
+    # shellcheck disable=SC2034
+    src=(zero "one 1")
+    local "${1-}" && assign::byRef "$1" "src[1]"
+}
+
+unittest::case::returning-array-element() {
+    local dest
+
+    returnArrayElement dest
+    [[ "$dest" == "one 1" ]]
+}
+
+unittest::case::destination-with-code-is-not-run() {
+    local injected src
+
+    # shellcheck disable=SC2034
+    src=(a b)
+    assign::byRef 'x=1;injected=yes;y' src &> /dev/null || :
+    [[ -z "${injected-}" ]]
+}
+
+unittest::case::destination-with-code-fails() {
+    local src
+
+    # shellcheck disable=SC2034
+    src=(a b)
+    ! assign::byRef 'x=1;y' src &> /dev/null
+}
+
+unittest::case::invalid-source-name-fails() {
+    local dest
+
+    ! assign::byRef dest "not valid" 2> /dev/null
+}
+
+unittest::case::invalid-source-name-keeps-destination() {
+    local dest
+
+    dest="old value"
+    assign::byRef dest "not valid" 2> /dev/null || :
+    [[ "$dest" == "old value" ]]
+}
+
+unittest::case::positional-parameter-source-fails() {
+    local dest
+
+    ! assign::byRef dest 1
+}
