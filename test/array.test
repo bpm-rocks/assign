@@ -102,3 +102,72 @@ unittest::case::preserves-tricky-values() {
     [[ "${result[2]}" == "" ]] || return 1
     [[ "${result[3]}" == "c" ]]
 }
+
+unittest::case::subscript-is-not-evaluated() {
+    local dir result
+
+    dir=$(mktemp -d) || return 1
+    result=0
+
+    # The single quotes are intentional: this is the code that must not run.
+    # shellcheck disable=SC2016
+    if assign::array 'z[$(touch "$dir/ran")]' a b; then
+        result=1
+    fi
+
+    if [[ -e "$dir/ran" ]]; then
+        result=1
+    fi
+
+    rm -rf "$dir"
+
+    return "$result"
+}
+
+unittest::case::array-element-is-rejected() {
+    local arr
+
+    arr=(zero one)
+    assign::array "arr[1]" changed && return 1
+    [[ "${#arr[@]}" == 2 ]] && [[ "${arr[1]}" == one ]]
+}
+
+unittest::case::leading-digit-is-rejected() {
+    ! assign::array 1abc a
+}
+
+unittest::case::dash-is-rejected() {
+    ! assign::array a-b a
+}
+
+unittest::case::empty-name-is-rejected() {
+    ! assign::array "" a
+}
+
+assignToIFS() {
+    local IFS
+
+    assign::array IFS "a b" c || return 1
+    [[ "${#IFS[@]}" == 2 ]] || return 1
+    [[ "${IFS[0]}" == "a b" ]] || return 1
+    [[ "${IFS[1]}" == c ]]
+}
+
+unittest::case::name-of-former-local-works() {
+    # assign::array used to declare "local IFS", which hid the caller's IFS.
+    # Bash 3.2 sometimes joins the values when an array is assigned to IFS
+    # itself, even without this library, so only check newer versions.
+    if [[ "${BASH_VERSINFO[0]}" -lt 4 ]]; then
+        echo "Skipped ${FUNCNAME[0]}: Bash 3.2 can not reliably assign an array to IFS" >&2
+        return 0
+    fi
+
+    assignToIFS
+}
+
+unittest::case::name-shift-works() {
+    local shift
+
+    assign::array shift a b || return 1
+    [[ "${#shift[@]}" == 2 ]] && [[ "${shift[0]}" == a ]] && [[ "${shift[1]}" == b ]]
+}

@@ -72,3 +72,64 @@ unittest::case::format-characters() {
     assign::value result '%s %d \n -v'
     [[ "$result" == '%s %d \n -v' ]]
 }
+
+unittest::case::subscript-is-not-evaluated() {
+    local dir result
+
+    dir=$(mktemp -d) || return 1
+    result=0
+
+    # The single quotes are intentional: this is the code that must not run.
+    # shellcheck disable=SC2016
+    if assign::value 'z[$(touch "$dir/ran")]' value; then
+        result=1
+    fi
+
+    if [[ -e "$dir/ran" ]]; then
+        result=1
+    fi
+
+    rm -rf "$dir"
+
+    return "$result"
+}
+
+unittest::case::array-element-is-rejected() {
+    local arr
+
+    arr=(zero one)
+    assign::value "arr[1]" changed && return 1
+    [[ "${arr[1]}" == one ]]
+}
+
+unittest::case::leading-digit-is-rejected() {
+    ! assign::value 1abc value
+}
+
+unittest::case::dash-is-rejected() {
+    ! assign::value a-b value
+}
+
+unittest::case::empty-name-is-rejected() {
+    ! assign::value "" value
+}
+
+unittest::case::array-element-in-two-steps() {
+    local arr tmp
+
+    arr=(zero one)
+    assign::value tmp "hello"
+    arr[1]=$tmp
+    [[ "${arr[1]}" == hello ]]
+}
+
+assignToIFS() {
+    local IFS
+
+    assign::value IFS "," || return 1
+    [[ "$IFS" == "," ]]
+}
+
+unittest::case::ifs-name-works() {
+    assignToIFS
+}

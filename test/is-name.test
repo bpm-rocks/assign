@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+
+# shellcheck disable=SC1091
+. bpm
+bpm::include unittest
+unittest::run
+
+unittest::setup() {
+    . ../libassign
+}
+
+unittest::case::plain-names-are-names() {
+    assign::isName a && assign::isName _ && assign::isName _tmp2 && assign::isName ABC_def_123
+}
+
+unittest::case::empty-is-not-a-name() {
+    ! assign::isName ""
+}
+
+unittest::case::missing-argument-is-not-a-name() {
+    # Must not fail with "unbound variable" when set -u is active.
+    ! assign::isName
+}
+
+unittest::case::array-element-is-not-a-name() {
+    ! assign::isName "arr[1]"
+}
+
+unittest::case::leading-digit-is-not-a-name() {
+    ! assign::isName 1abc
+}
+
+unittest::case::dash-is-not-a-name() {
+    ! assign::isName a-b
+}
+
+unittest::case::space-is-not-a-name() {
+    ! assign::isName "a b"
+}
+
+unittest::case::special-parameter-is-not-a-name() {
+    ! assign::isName 1
+}
+
+unittest::case::option-is-not-a-name() {
+    ! assign::isName -v
+}
+
+unittest::case::non-ascii-is-not-a-name() {
+    ! assign::isName $'caf\xc3\xa9'
+}
+
+unittest::case::subscript-is-not-evaluated() {
+    local dir result
+
+    dir=$(mktemp -d) || return 1
+    result=0
+
+    # The single quotes are intentional: this is the code that must not run.
+    # shellcheck disable=SC2016
+    if assign::isName 'z[$(touch "$dir/ran")]'; then
+        result=1
+    fi
+
+    if [[ -e "$dir/ran" ]]; then
+        result=1
+    fi
+
+    rm -rf "$dir"
+
+    return "$result"
+}

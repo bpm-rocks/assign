@@ -140,18 +140,101 @@ unittest::case::returning-empty-array() {
     [[ "${#dest[@]}" == "0" ]]
 }
 
-returnArrayElement() {
-    local src
+unittest::case::source-array-element-is-rejected() {
+    local dest src
 
     # shellcheck disable=SC2034
     src=(zero "one 1")
-    local "${1-}" && assign::byRef "$1" "src[1]"
+    dest="old value"
+    assign::byRef dest "src[1]" && return 1
+    [[ "$dest" == "old value" ]]
 }
 
-unittest::case::returning-array-element() {
-    local dest
+unittest::case::destination-array-element-is-rejected() {
+    local dest src
 
-    returnArrayElement dest
+    # shellcheck disable=SC2034
+    src="value"
+    dest=(zero one)
+    assign::byRef "dest[1]" src && return 1
+    [[ "${dest[1]}" == one ]]
+}
+
+unittest::case::source-subscript-is-not-evaluated() {
+    local dir dest result
+
+    dir=$(mktemp -d) || return 1
+    result=0
+
+    # The single quotes are intentional: this is the code that must not run.
+    # shellcheck disable=SC2016
+    if assign::byRef dest 'z[$(touch "$dir/ran")]'; then
+        result=1
+    fi
+
+    if [[ -e "$dir/ran" ]]; then
+        result=1
+    fi
+
+    rm -rf "$dir"
+
+    return "$result"
+}
+
+unittest::case::destination-subscript-is-not-evaluated() {
+    local dir result src
+
+    dir=$(mktemp -d) || return 1
+    result=0
+
+    # shellcheck disable=SC2034
+    src="value"
+
+    # The single quotes are intentional: this is the code that must not run.
+    # shellcheck disable=SC2016
+    if assign::byRef 'z[$(touch "$dir/ran")]' src; then
+        result=1
+    fi
+
+    if [[ -e "$dir/ran" ]]; then
+        result=1
+    fi
+
+    rm -rf "$dir"
+
+    return "$result"
+}
+
+unittest::case::leading-digit-is-rejected() {
+    local src
+
+    # shellcheck disable=SC2034
+    src="value"
+    ! assign::byRef 1abc src
+}
+
+unittest::case::dash-is-rejected() {
+    local src
+
+    # shellcheck disable=SC2034
+    src="value"
+    ! assign::byRef a-b src
+}
+
+unittest::case::empty-destination-is-rejected() {
+    local src
+
+    # shellcheck disable=SC2034
+    src="value"
+    ! assign::byRef "" src
+}
+
+unittest::case::array-element-in-two-steps() {
+    local dest src
+
+    # shellcheck disable=SC2034
+    src=(zero "one 1")
+    assign::value dest "${src[1]}"
     [[ "$dest" == "one 1" ]]
 }
 
@@ -190,4 +273,16 @@ unittest::case::positional-parameter-source-fails() {
     local dest
 
     ! assign::byRef dest 1
+}
+
+copyToIFS() {
+    local IFS src
+
+    src=","
+    assign::byRef IFS src || return 1
+    [[ "$IFS" == "," ]]
+}
+
+unittest::case::ifs-name-works() {
+    copyToIFS
 }

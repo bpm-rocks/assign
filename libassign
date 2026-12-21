@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 
-# Array Splitting
-# ---------------
+# Variable Names
+# --------------
 #
-# IFS must be set to a string containing space or unset in order for
-# the array slicing to work regardless of the current IFS setting on
-# bash 3.  This is detailed further at
-# https://github.com/fidian/gg-core/pull/7
+# Every function that writes to (or reads from) a variable named by the
+# caller only accepts plain variable names, as checked by assign::isName.
+# Anything else, including array elements such as "arr[1]", makes the
+# function return false (1) without running or assigning anything. Bash
+# evaluates array subscripts, so a name like 'z[$(cmd)]' would otherwise run
+# cmd. To put a value into an array element, use two steps:
+#
+#   assign::value tmp "hello"
+#   arr[1]=$tmp
 
 # bpm is found on PATH at runtime, so ShellCheck can not follow it.
 # shellcheck disable=SC1091
@@ -16,7 +21,7 @@ bpm::include is
 # Send an array as a variable up to caller of a function. It is best used
 # with some odd syntax as shown in the example, which preserves empty arrays.
 #
-# $1   - Variable name
+# $1   - Variable name. Must be a plain variable name (see assign::isName).
 # $2-@ - Array elements
 #
 # Examples
@@ -31,18 +36,15 @@ bpm::include is
 # Returns nothing. Returns false (1) without assigning anything when the
 # variable name is not a plain variable name.
 assign::array() {
-    local IFS
-
-    # The name is used in eval, so only allow plain variable names.
-    if [[ "${1-}" != [a-zA-Z_]* || "${1-}" == *[!a-zA-Z0-9_]* ]]; then
-        return 1
-    fi
-
-    # Must set IFS - see the "Array Splitting" discussion.
-    IFS=
+    # The name is used in eval, so only allow plain variable names. No
+    # local variables are used because they would hide the caller's
+    # variables.
+    assign::isName "${1-}" || return 1
     unset -v "$1"
 
-    eval "$(printf "%s=(\"\${@:2}\")" "$1")"
+    # The name is expanded now; "shift" and "$@" run inside eval, so this
+    # becomes: shift; NAME=("$@")
+    eval "shift; $1=(\"\$@\")"
 }
 
 
@@ -75,35 +77,23 @@ assign::array() {
 #   set | grep ^unsetValue
 #   # Neither shows up.
 #
-# The source may also be an array element, such as "theArray[1]". Arrays are
-# copied as a list of values, so indexes of sparse arrays and keys of
-# associative arrays are not kept.
+# Both names must be plain variable names (see assign::isName). To copy an
+# array element, copy its value instead, such as
+# `assign::value dest "${theArray[1]}"`. Arrays are copied as a list of
+# values, so indexes of sparse arrays and keys of associative arrays are not
+# kept.
 #
-# Returns nothing. Returns false (1) without changing the destination when the
-# source is not a variable name or array element. Returns false (1) when the
-# source is an array and the destination is not a plain variable name.
+# Returns nothing. Returns false (1) without changing the destination when
+# either name is not a plain variable name.
 assign::byRef() {
-    # Only allow "name" or "name[...]" as the source. Anything else either
-    # stops the shell with "invalid variable name" or reads a special
-    # parameter. No local variables are used because they would hide the
-    # caller's variables.
-    if [[ "${2-}" != [a-zA-Z_]* || "${2%%[[]*}" == *[!a-zA-Z0-9_]* ]]; then
-        return 1
-    fi
-
-    if [[ "$2" == *[[]* && "$2" != *[]] ]]; then
-        return 1
-    fi
-
+    # Both names are expanded indirectly or used in eval, so only allow
+    # plain variable names. No local variables are used because they would
+    # hide the caller's variables.
+    assign::isName "${1-}" || return 1
+    assign::isName "${2-}" || return 1
     unset -v "$1"
 
     if is::array "$2"; then
-        # The destination is used in eval, so only allow plain variable
-        # names.
-        if [[ "${1-}" != [a-zA-Z_]* || "${1-}" == *[!a-zA-Z0-9_]* ]]; then
-            return 1
-        fi
-
         # This looks awful. It generates a string like this
         # [[ ${#SRC[@]} -gt 0 ]] && DST=("${SRC[@]}") || DST=()
         eval "$(printf "[[ \${#%s[@]} -gt 0 ]] && %s=(\"\${%s[@]}\") || %s=()" "$2" "$1" "$2" "$1")"
@@ -117,7 +107,7 @@ assign::byRef() {
 # Assign stdin to a value, preserving all newlines and everything that is
 # piped in.
 #
-# $1 - Variable name.
+# $1 - Variable name. Must be a plain variable name (see assign::isName).
 #
 # Examples:
 #
@@ -137,8 +127,10 @@ assign::byRef() {
 #   It can have "quotes", 'apostrophes' and `backticks`.
 #   EOF
 #
-# Returns nothing. Returns false (1) when the variable name is not valid.
+# Returns nothing. Returns false (1) without reading stdin or assigning
+# anything when the variable name is not a plain variable name.
 assign::pipe() {
+    assign::isName "${1-}" || return 1
     assign::value "$1" "$(
         cat
 
@@ -154,9 +146,39 @@ assign::pipe() {
 }
 
 
+# Determine if a name is a plain variable name: a letter or underscore
+# followed by letters, digits and underscores, such as `[a-zA-Z_][a-zA-Z0-9_]*`.
+# Array elements such as "arr[1]" are not plain names. The name is only
+# matched against a pattern and is never evaluated, so it is safe to call
+# with untrusted input. It uses no local variables.
+#
+# $1 - The name to check.
+#
+# Examples
+#
+#   assign::isName result      # true
+#   assign::isName _tmp2       # true
+#   assign::isName "arr[1]"    # false
+#   assign::isName 1abc        # false
+#   assign::isName ""          # false
+#
+#   # Validate a name before using it yourself.
+#   if ! assign::isName "$1"; then
+#       echo "Invalid variable name" >&2
+#       return 1
+#   fi
+#
+# Returns true (0) for a plain variable name, false (1) otherwise.
+assign::isName() {
+    # The characters are listed instead of using ranges like [a-z], whose
+    # meaning depends on the locale.
+    [[ -n "${1-}" && "$1" != [0123456789]* && "$1" != *[!abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_]* ]]
+}
+
+
 # Send a variable up to the parent of the caller of this function.
 #
-# $1 - Variable name.
+# $1 - Variable name. Must be a plain variable name (see assign::isName).
 # $2 - Value to assign.
 #
 # Examples
@@ -171,8 +193,14 @@ assign::pipe() {
 #   callFunc dest
 #   echo "$dest"  # writes "the value"
 #
-# Returns nothing.
+#   # Array elements are not accepted. Assign a plain variable, then copy.
+#   assign::value tmp "hello"
+#   arr[1]=$tmp
+#
+# Returns nothing. Returns false (1) without assigning anything when the
+# variable name is not a plain variable name.
 assign::value() {
+    assign::isName "${1-}" || return 1
     unset -v "$1"
     printf -v "$1" '%s' "${2-}"
 }
