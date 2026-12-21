@@ -6,7 +6,7 @@ bpm::include unittest
 unittest::run
 
 unittest::setup() {
-    . ../libassign
+    bpm::include is && . ../libassign
 }
 
 unittest::case::simple-output() {

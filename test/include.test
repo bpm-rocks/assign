@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+
+# shellcheck disable=SC1091
+. bpm
+bpm::include unittest
+unittest::run
+
+# Each test gets a new project that installs this working copy as a folder
+# dependency, so the library is loaded the way users load it. Its dependency
+# "is" is copied from this repository's bpm-modules folder, so nothing is
+# downloaded.
+unittest::setup() {
+    projectDir=$(mktemp -d) || return 1
+    mkdir "$projectDir/home" "$projectDir/assign" || return 1
+    cp ../bpm.ini ../libassign "$projectDir/assign/" || return 1
+    cp -R ../bpm-modules/is "$projectDir/is" || return 1
+    printf '[dependencies]\nis=./is\nassign=./assign\n' > "$projectDir/bpm.ini" || return 1
+    # The script's code is written as is, without expanding anything.
+    # shellcheck disable=SC2016
+    printf '%s\n' '#!/usr/bin/env bash' '. bpm' 'bpm::include assign' 'a=(o k)' 'assign::byRef b a && assign::pipe c <<< "${b[0]}${b[1]}" && echo "$c"' > "$projectDir/script" || return 1
+    (cd "$projectDir" && HOME="$projectDir/home" bpm install > /dev/null 2>&1)
+}
+
+unittest::teardown() {
+    rm -rf "${projectDir:?}"
+}
+
+unittest::case::bpm-include-loads-the-library-and-is() {
+    local result
+
+    result=$(cd "$projectDir" && HOME="$projectDir/home" "$BASH" ./script)
+    [[ "$result" == ok ]]
+}
+
+unittest::case::loading-runs-no-commands() {
+    local result
+
+    # Without PATH, any external command would fail and print an error.
+    result=$(PATH="" "$BASH" -c '. ../libassign' 2>&1) || return 1
+    [[ -z "$result" ]]
+}
+
+unittest::case::loading-does-not-need-bpm() {
+    # The library only defines functions; it no longer loads bpm or is.
+    # The code runs in the new shell, so it must not expand here.
+    # shellcheck disable=SC2016
+    PATH="" "$BASH" -c '. ../libassign && assign::value x ok && [[ "$x" == ok ]] && ! declare -F bpm::include > /dev/null'
+}
+
+unittest::case::bpm-bundle-accepts-the-library() {
+    local result
+
+    (cd "$projectDir" && HOME="$projectDir/home" bpm bundle -o bundled script > /dev/null 2>&1) || return 1
+    result=$(PATH=/bin:/usr/bin "$BASH" "$projectDir/bundled") || return 1
+    [[ "$result" == ok ]]
+}

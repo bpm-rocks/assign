@@ -13,10 +13,8 @@
 #   assign::value tmp "hello"
 #   arr[1]=$tmp
 
-# bpm is found on PATH at runtime, so ShellCheck can not follow it.
-# shellcheck disable=SC1091
-. bpm
-bpm::include is
+# This library needs "is" (is::array), listed in bpm.ini. bpm::include and
+# bpm bundle load it first.
 
 # Send an array as a variable up to caller of a function. It is best used
 # with some odd syntax as shown in the example, which preserves empty arrays.
