@@ -47,3 +47,38 @@ unittest::case::empty-input() {
 unittest::case::invalid-name-fails() {
     ! assign::pipe "not valid" < /dev/null 2> /dev/null
 }
+
+unittest::case::subscript-is-not-evaluated() {
+    local dir result
+
+    dir=$(mktemp -d) || return 1
+    result=0
+
+    # The single quotes are intentional: this is the code that must not run.
+    # shellcheck disable=SC2016
+    if assign::pipe 'z[$(touch "$dir/ran")]' < /dev/null; then
+        result=1
+    fi
+
+    if [[ -e "$dir/ran" ]]; then
+        result=1
+    fi
+
+    rm -rf "$dir"
+
+    return "$result"
+}
+
+unittest::case::array-element-is-rejected() {
+    ! assign::pipe "arr[1]" < /dev/null
+}
+
+unittest::case::invalid-name-does-not-read-input() {
+    local rest
+
+    {
+        assign::pipe "not valid" && return 1
+        IFS= read -r rest
+    } <<< "still here"
+    [[ "$rest" == "still here" ]]
+}
